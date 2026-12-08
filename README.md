@@ -8,7 +8,7 @@
 
 An implied value is built from the protocol's own figures:
 
-`implied value = TVL x 7-day carry x multiple x launch odds`
+`implied value = TVL x 7-day carry x multiple x peer launch rate by age`
 
 - **Carry**: TVL carried four weeks at half its 7-day pace (pace capped at ±25%). It stays because it lowers both held-out misses. Unlike the other terms it is not tested against the placebo columns, so its gain is small and not shown to beat noise.
 - **Multiple**: a Huber ridge fit of log(market cap / TVL) on the priced tokens. Candidate terms (size curve, category, 7-day growth, months tracked, chain count, products per token) are tried in a fixed order and kept only if both held-out misses fall by more than the best of 20 hashed-noise columns. One survives, the size curve. The held-out miss is x4.1 walk-forward against x5.3 for a flat multiple (x4.4 against x5.3 leave-one-out); the median miss is x2.6 against x4.5 walk-forward. The placebo column is rejected, and the page prints every verdict.
@@ -26,12 +26,12 @@ The model is a set of plain scripts in `dashboard/` that share one scope. `main.
 mkdir out && MAKEFUN_OUTPUT_DIR=out node main.ts --input path/to/snapshot.json
 ```
 
-Open `out/dashboard/index.html` (no network needed). `node tools/shoot.mjs --out out` retakes the three screenshots at 1440x900 with headless Edge or Chrome; run `main.ts` again afterwards so they land in the dossier.
+Open `out/dashboard/index.html` (no network needed). `node tools/shoot.mjs --out out --detail mezo-earn --detail-height 980 --open "table.wf tr:nth-child(3)"` retakes the three screenshots (1440 wide; the detail one 980 px high, with the Multiple row of the value walk opened) with headless Edge or Chrome; run `main.ts` again afterwards so they land in the dossier. `--board` and `--filtered` take a hash such as `"#/ledger?lane=ASIDE"`; under Git Bash on Windows set `MSYS_NO_PATHCONV=1` first, or the shell rewrites a hash that has no query.
 
 - `main.ts`: the entrypoint (Node 22, standard library only): board.json, data.js, dashboard/, screenshots/, dossier.json.
 - `dashboard/core.js`: the stated scenario, small maths, ridge fits, held-out tests and the term chooser.
 - `dashboard/ledger.js`, `value.js`, `farm.js`: lanes and token families; the multiple and its tests; the farm plans. `model.js` holds the launch odds, prices every protocol and composes the board.
-- `dashboard/page.js`, `style.css`, `index.html`: the board, the filters, the traded and set-aside lists, and the detail view (`#/p/<slug>`).
+- `dashboard/page.js`, `style.css`, `index.html`: four tabs under the title, each with its own address, and the detail view. **Board** (`#/`): the ranking, the filters and the closest-to-FARM rail. **Ledger** (`#/ledger`): all 758 protocols in one table with lane, reason, category and TVL, lane chips with counts, the shared search; the segmented bar on the cover links to it, one lane per segment (`#/ledger?lane=ASIDE`). **Traded tokens** (`#/traded`): the 96 priced tokens, worst held-out miss first. **Model checks** (`#/model`): the formula, the held-out scores against the flat baseline, the term tests, and the size curve in full. The detail view (`#/p/<slug>`) has the value walk with rows that open to show where a number comes from, the nearest traded tokens linked to the size-curve chart of market cap against TVL, and the farm plan. The filters ride in the address, so they carry across the tabs.
 - `lib/gate.ts`: the gate's board rules, checked before anything is written.
 - `vendor/makefun-board.ts`: make.fun's dossier library, unchanged from the kit.
 

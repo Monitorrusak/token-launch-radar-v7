@@ -1,12 +1,15 @@
 // Takes the three screenshots of the built page with headless Edge or Chrome and writes them to screenshots/.
-//   node tools/shoot.mjs [--out out] [--detail <slug>] [--filtered "<hash>"] [--board "<hash>"]
+//   node tools/shoot.mjs [--out out] [--detail <slug>] [--filtered "<hash>"] [--board "<hash>"] [--detail-height <px>] [--open "<selector>"]
+// --open clicks the matching elements on the detail page first (a frame inside a throwaway wrapper page, so the page itself stays untouched).
+// Git Bash on Windows rewrites an argument like "#/model" into a path; set MSYS_NO_PATHCONV=1 for such a run.
 // Run main.ts into out/ first, then run main.ts once more so the new images land in dossier.json.
 //
-// Every image is 1440x900. A whole PNG is then repacked, pixels untouched, until its size sits in the
+// Every image is 1440x900, except the detail page when --detail-height is given (1440 wide, 800 to 1440 high). A whole PNG is then repacked, pixels untouched, until its size sits in the
 // 300 to 350 KB window the entry aims for (the gate allows up to 512 KiB; three images at the cap overflow the dossier).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { constants, crc32, deflateSync, inflateSync } from 'node:zlib';
 
@@ -19,7 +22,7 @@ const WINDOW = { width: 1440, height: 900, minBytes: 300 * 1024, maxBytes: 350 *
 const outDir = resolve(flag('out', 'out'));
 const shots = [
   ['1-board.png', flag('board', '#/')],
-  ['2-detail.png', `#/p/${flag('detail', 'curvance')}`],
+  ['2-detail.png', `#/p/${flag('detail', 'curvance')}`, +flag('detail-height', WINDOW.height)],
   ['3-filtered.png', flag('filtered', '#/?tier=watch&sort=perh&dir=-1')],
 ];
 const BROWSERS = [
@@ -88,19 +91,26 @@ const browser = BROWSERS.find((b) => existsSync(b));
 if (!browser) throw new Error('shoot: no Edge or Chrome found');
 const page = pathToFileURL(resolve(outDir, 'dashboard', 'index.html')).href;
 mkdirSync('screenshots', { recursive: true });
-for (const [name, hash] of shots) {
+const openSel = flag('open', '');
+/** A page that shows `url` in a frame of the shot's size and clicks `openSel` there after the page has recomputed. */
+function wrapped(url, height) {
+  const file = join(mkdtempSync(join(tmpdir(), 'shoot-')), 'frame.html');
+  writeFileSync(file, `<style>html,body{margin:0;background:#0a0f18}iframe{border:0;width:${WINDOW.width}px;height:${height}px}</style><iframe id=f src="${url}"></iframe><script>setTimeout(() => f.contentDocument.querySelectorAll(${JSON.stringify(openSel)}).forEach(e => e.click()), 6000)</script>`);
+  return pathToFileURL(file).href;
+}
+for (const [name, hash, height = WINDOW.height] of shots) {
   const file = resolve('screenshots', name);
   rmSync(file, { force: true });
   execFileSync(
     browser,
-    ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${WINDOW.width},${WINDOW.height}`,
-      '--virtual-time-budget=12000', '--allow-file-access-from-files', `--screenshot=${file}`, page + hash],
+    ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${WINDOW.width},${height}`,
+      '--virtual-time-budget=12000', '--allow-file-access-from-files', `--screenshot=${file}`, openSel && name.startsWith('2-') ? wrapped(page + hash, height) : page + hash],
     { stdio: 'ignore' },
   );
   const first = readFileSync(file);
   const ihdr = readChunks(first)[0].data;
   const [w, h] = [ihdr.readUInt32BE(0), ihdr.readUInt32BE(4)];
-  if (w !== WINDOW.width || h !== WINDOW.height) throw new Error(`shoot: ${name} is ${w}x${h}, not ${WINDOW.width}x${WINDOW.height}`);
+  if (w !== WINDOW.width || h !== height) throw new Error(`shoot: ${name} is ${w}x${h}, not ${WINDOW.width}x${height}`);
   const fitted = fitWindow(first);
   writeFileSync(file, fitted);
   const kb = statSync(file).size / 1024;

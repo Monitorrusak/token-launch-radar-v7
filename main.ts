@@ -5,7 +5,7 @@
 //   2. runs the value model, the plain scripts dashboard/index.html loads before page.js (the page runs the very same files);
 //   3. refuses its own board if the scorer would (lib/gate.ts);
 //   4. writes board.json and data.js (the snapshot and the board, which the page re-checks itself against);
-//   5. copies dashboard/ and screenshots/ (each screenshot must be a 1440x900 PNG) and, last, writes dossier.json
+//   5. copies dashboard/ and screenshots/ (each screenshot a PNG 1440 wide and 800 to 1440 high, as the gate allows) and, last, writes dossier.json
 //      with make.fun's library, reporting how much of its 64 KiB text budget the dashboard source uses.
 // No clock, no network, no unseeded randomness: two runs write the same bytes.
 //
@@ -90,7 +90,7 @@ const shots = copyFlat(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length !== 3) stop(`screenshots/ holds ${shots.length} files: hand in exactly 3 (1-board, 2-detail, 3-filtered)`);
 for (const name of shots) {
   const size = pngSize(join(out, 'screenshots', name));
-  if (size === null || size[0] !== 1440 || size[1] !== 900) stop(`screenshots/${name} is ${size === null ? 'not a PNG' : `${size[0]}x${size[1]}`}: every screenshot must be 1440x900 (node tools/shoot.mjs)`);
+  if (size === null || size[0] !== 1440 || size[1] < 800 || size[1] > 1440) stop(`screenshots/${name} is ${size === null ? 'not a PNG' : `${size[0]}x${size[1]}`}: every screenshot must be 1440 wide and 800 to 1440 high (node tools/shoot.mjs)`);
 }
 
 // Written last: the scorer rebuilds the dossier from this /output and compares the bytes.
