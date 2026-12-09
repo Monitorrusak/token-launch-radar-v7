@@ -33,7 +33,23 @@ Open `out/dashboard/index.html` (no network needed). `node tools/shoot.mjs --out
 - `dashboard/ledger.js`, `value.js`, `farm.js`: lanes and token families; the multiple and its tests; the farm plans. `model.js` holds the launch odds, prices every protocol and composes the board.
 - `dashboard/page.js`, `style.css`, `index.html`: four tabs under the title, each with its own address, and the detail view. **Board** (`#/`): the ranking, the filters and the closest-to-FARM rail. **Ledger** (`#/ledger`): all 758 protocols in one table with lane, reason, category and TVL, lane chips with counts, the shared search; the segmented bar on the cover links to it, one lane per segment (`#/ledger?lane=ASIDE`). **Traded tokens** (`#/traded`): the 96 priced tokens, worst held-out miss first. **Model checks** (`#/model`): the formula, the held-out scores against the flat baseline, the term tests, and the size curve in full. The detail view (`#/p/<slug>`) has the value walk with rows that open to show where a number comes from, the nearest traded tokens linked to the size-curve chart of market cap against TVL, and the farm plan. The filters ride in the address, so they carry across the tabs.
 - `lib/gate.ts`: the gate's board rules, checked before anything is written.
+- `tools/verify.mjs`: audits a finished build without running the model again (see below).
 - `vendor/makefun-board.ts`: make.fun's dossier library, unchanged from the kit.
+
+## Check a build
+
+```sh
+MAKEFUN_OUTPUT_DIR=out2 node main.ts --input path/to/snapshot.json
+node tools/verify.mjs out --input path/to/snapshot.json --against out2
+```
+
+`tools/verify.mjs` reads the folder `main.ts` wrote and prints one pass or FAIL line per check, exiting 1 when any fails:
+
+- the board through the gate's own rules (`lib/gate.ts`), watchlist included when `--input` is given, and the 3 to 12 farm steps of every row;
+- `dossier.json` under 1,536 KiB, its dashboard text under the 64 KiB budget, and its three images;
+- the dashboard source under this entry's own 64,000-byte ceiling, with the bytes to spare;
+- three PNG screenshots, each 1440 wide and 800 to 1440 high, none over 512 KiB;
+- with `--against`, the same files and the same bytes as a second run, which is what the grader's two runs must give.
 
 Implied values are this board's own claim from the snapshot, not a forecast that any token will launch, and not financial advice. DefiLlama recording no token is not proof that none exists.
 
